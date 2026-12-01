@@ -210,11 +210,13 @@ def test_console_adds_lists_and_removes_participants(tmp_path):
     assert "現在誰在聊天" in page and "Amos" in page.split("現在誰在聊天")[1].split("3. 受試者")[0]
 
 
-def test_console_funnel_and_start_buttons(tmp_path):
+def test_console_funnel_and_start_buttons(tmp_path, monkeypatch):
+    from study import console
+    monkeypatch.setattr(console, "_up", lambda url, path: False)   # as if nothing runs, even on the Mac mini
     run = FakeRun()
     c, services, now, tmp = setup(tmp_path, run=run)
     page = c.get("/admin/adm").get_data(as_text=True)
-    assert "打開對外網址" in page and "啟動沒在跑的服務" in page             # engines are not on real ports here
+    assert "打開對外網址" in page and "啟動沒在跑的服務" in page
     c.post("/admin/adm", data={"action": "funnel_on"})
     assert run.calls[-1][1:] == ["funnel", "--bg", "8000"]
     page = c.get("/admin/adm").get_data(as_text=True)
