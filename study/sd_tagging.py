@@ -8,6 +8,7 @@ an extra key, while the text stays identical.
 
 Tagging runs after the session, so it never changes reply latency, and it
 runs in both conditions (control: logged only) so retention can be compared.
+Only conversation memories are tagged; session summaries are never SD.
 """
 import hashlib
 import json
@@ -57,6 +58,11 @@ def tag_session(user_name, session):
         text = entry["__data__"]["text"]
         h = text_hash(text)
         if md.get("first_mentioned_session") != session or h in labels:
+            continue
+        # Only what the participant said. LUFY's session summaries (filetype "summary") are
+        # third-person text outside the detector's validated input, and would almost always
+        # come out SD, putting every summary first. They keep LUFY's own treatment (as in E035).
+        if md.get("filetype") != "conversation":
             continue
         todo[h] = user_utterance(text, user_name)[1]
 

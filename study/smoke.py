@@ -12,6 +12,7 @@ API). The transcript is saved to runs/logs/smoke_transcript.json.
 """
 import argparse
 import glob
+import hashlib
 import json
 import os
 import shutil
@@ -79,7 +80,11 @@ def check_files(name):
             os.path.join(root, "sd_labels.json")) else {}
         count = open(os.path.join(root, "LUFY_count.txt")).read() if os.path.exists(
             os.path.join(root, "LUFY_count.txt")) else ""
+        docs = json.load(open(os.path.join(root, "docstore.json")))["docstore/data"].values()
+        summaries = {hashlib.sha256(d["__data__"]["text"].encode()).hexdigest() for d in docs
+                     if d["__data__"]["metadata"].get("filetype") == "summary"}
         report[b] = {"key_summary": os.path.exists(os.path.join(root, "key_summary.txt")),
+                     "summaries_labelled": len(summaries & set(labels)),
                      "sd_labelled": len(labels), "sd_true": sum(v.get("sd", False) for v in labels.values()),
                      "sd_errors": sum("error" in v for v in labels.values()),
                      "sd_first_line": "SD memories kept" in count,
@@ -125,8 +130,10 @@ def main():
     print(json.dumps(result["files"], indent=2, ensure_ascii=False))
     with open(os.path.join(RUNS, "logs", "smoke_transcript.json"), "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
+    f = result["files"]
     ok = all(e["event"] == "post_done" for e in result["post"].values()) and \
-        result["files"]["B"]["sd_first_line"] and not result["files"]["A"]["sd_first_line"]
+        f["B"]["sd_first_line"] and not f["A"]["sd_first_line"] and \
+        f["A"]["summaries_labelled"] == f["B"]["summaries_labelled"] == 0
     print("SMOKE OK" if ok else "SMOKE FAILED")
     sys.exit(0 if ok else 1)
 

@@ -38,15 +38,17 @@ def test_tag_session(tmp_path, monkeypatch):
     for i in range(25):
         said = "I'm a student here" if i % 5 == 0 else f"nice weather {i}"
         idx.insert(stubs.FakeDocument(f'utterance by LUFY: "q{i}", response by Amos: "{said}"',
-                                      {"first_mentioned_session": 1}))
+                                      {"first_mentioned_session": 1, "filetype": "conversation"}))
     idx.insert(stubs.FakeDocument('utterance by LUFY: "old", response by Amos: "I am a student"',
-                                  {"first_mentioned_session": 0}))
+                                  {"first_mentioned_session": 0, "filetype": "conversation"}))
+    idx.insert(stubs.FakeDocument("Amos, a student from Malaysia, talked about cooking.",   # LUFY summary
+                                  {"first_mentioned_session": 1, "filetype": "summary"}))
 
     labels = sd_tagging.tag_session("Amos", 1)
 
     assert [len(c) for c in fake.calls] == [20, 1, 5]          # 20 + retry of the missed one + 5
     assert all("utterance by LUFY" not in t for c in fake.calls for t in c)  # user words only
-    assert len(labels) == 25                                     # session 0 memory untouched
+    assert len(labels) == 25                                     # session 0 memory and summary untouched
     assert sum(v["sd"] for v in labels.values()) == 5
     assert not any("error" in v for v in labels.values())
     assert sd_tagging.load_sd_hashes("Amos") == {h for h, v in labels.items() if v["sd"]}
