@@ -14,3 +14,4 @@ runs/questionnaire.json
 runs/logs/*.out
 .venv/
 runs/generator.json
+runs/_smoke_archive/
