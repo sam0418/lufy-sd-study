@@ -6,7 +6,9 @@ import os
 
 from dotenv import load_dotenv
 
-load_dotenv()
+# The run directory's .env (runs/A/.env, ...). Without a path, load_dotenv()
+# searches upward from this file, not from the working directory.
+load_dotenv(os.path.join(os.getcwd(), ".env"))
 
 CONDITIONS = ("lufy", "lufy_sd")
 

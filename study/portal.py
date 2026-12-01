@@ -26,7 +26,7 @@ MAX_TEXT = 2000
 
 class PortalConfig:
     def __init__(self):
-        load_dotenv()
+        load_dotenv(os.path.join(os.getcwd(), ".env"))  # runs/portal/.env, not next to this file
         e = os.environ.get
         self.port = int(e("PORT", "8000"))
         self.engines = {"A": e("ENGINE_A_URL", "http://127.0.0.1:8001"),
