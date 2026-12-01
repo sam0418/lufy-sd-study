@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Experimenter{% endblock %}
+{% block main %}
+<h1>Experimenter</h1>
+{% if msg %}<div class="notice">{{ msg }}</div>{% endif %}
+
+<div class="card">
+  <p><b>Reply generator</b> (both LUFY A and LUFY B use the same one)</p>
+  <form method="post">
+    {% for name, b in backends.items() %}
+    <label style="font-weight:400">
+      <input type="radio" name="backend" value="{{ name }}" {% if name == current %}checked{% endif %} {% if locked %}disabled{% endif %}>
+      <b>{{ name }}</b> · {{ b.model }} · <span class="muted">{{ b.status }}</span>
+    </label>
+    {% endfor %}
+    {% if locked %}
+    <p class="muted">Locked: participants have data, so the generator stays <b>{{ current }}</b> for the whole study.</p>
+    {% else %}
+    <p><button class="btn" type="submit">Save</button></p>
+    <p class="muted">Importance scoring, summaries and the self-disclosure detector always use gpt-4o.</p>
+    {% endif %}
+  </form>
+</div>
+
+<div class="card">
+  <p><b>Progress</b> ({{ total }} sessions per bot)</p>
+  <table style="width:100%; border-collapse:collapse; font-size:14px">
+    <tr style="text-align:left"><th>Code</th><th>Name</th><th>First</th><th>A</th><th>B</th><th>Turns</th><th>Generator</th></tr>
+    {% for r in rows %}
+    <tr style="border-top:1px solid var(--line)"><td>{{ r.code }}</td><td>{{ r.name }}</td><td>{{ r.first }}</td>
+      <td>{{ r.A }}</td><td>{{ r.B }}</td><td>{{ r.turns }}</td><td>{{ r.generators }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

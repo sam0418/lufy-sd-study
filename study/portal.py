@@ -18,7 +18,7 @@ import requests
 from dotenv import load_dotenv
 from flask import Flask, abort, jsonify, redirect, render_template, request, url_for
 
-from . import schedule
+from . import generator, schedule
 from .participants import Registry
 
 MAX_TEXT = 2000
@@ -38,6 +38,8 @@ class PortalConfig:
         self.sessions_per_bot = int(e("SESSIONS_PER_BOT", "4"))
         self.max_per_bot_per_day = int(e("MAX_PER_BOT_PER_DAY", "1"))
         self.target_min = float(e("SESSION_TARGET_MIN", "30"))
+        self.admin_token = e("ADMIN_TOKEN", "")  # empty = admin page off
+        self.generator_file = os.path.abspath(e("GENERATOR_FILE", "../generator.json"))
 
 
 class EngineDown(Exception):
@@ -167,7 +169,8 @@ def create_app(cfg=None, engines=None, clock=time.time):
             rec = store.load(code)
             if not open_session(rec):
                 rec["sessions"].append({"bot": bot, "session": out["session"], "started": clock(),
-                                        "ended": None, "turns": 0, "end_reason": None, "qa": None})
+                                        "ended": None, "turns": 0, "end_reason": None, "qa": None,
+                                        "generator": out.get("generator")})
                 store.save(code, rec)
         return redirect(url_for("chat", token=token))
 
@@ -222,6 +225,46 @@ def create_app(cfg=None, engines=None, clock=time.time):
                 return redirect(url_for("home", token=token))
             error = "Please answer every item."
         return render_template("questionnaire.html", token=token, q=q, bots=bots, error=error)
+
+    # ---- experimenter ------------------------------------------------
+    def has_data():
+        return any(store.load(code)["sessions"] for code in registry.codes())
+
+    def backend_status(name):
+        b = generator.BACKENDS[name]
+        if not b["base_url"]:
+            return "OpenAI API"
+        try:
+            ok = requests.get(b["base_url"].rstrip("/") + "/models", timeout=3).status_code == 200
+        except requests.RequestException:
+            ok = False
+        return "server running" if ok else "server NOT reachable"
+
+    @app.route("/admin/<token>", methods=["GET", "POST"])
+    def admin(token):
+        if not cfg.admin_token or token != cfg.admin_token:
+            abort(404)
+        locked = has_data()
+        msg = None
+        if request.method == "POST":
+            want = request.form.get("backend")
+            if locked:
+                msg = "Locked: participant data exists, so the generator can no longer change."
+            elif want in generator.BACKENDS:
+                generator.write_choice(want, cfg.generator_file)
+                msg = f"Generator set to {want}. New sessions use it."
+        rows = []
+        for code, p in registry.codes().items():
+            rec = store.load(code)
+            done = schedule.progress(rec, p["first"])
+            gens = sorted({s.get("generator") or "?" for s in rec["sessions"]})
+            rows.append({"code": code, "name": p["name"], "first": p["first"], "A": done.get("A", 0),
+                         "B": done.get("B", 0), "turns": sum(s.get("turns", 0) for s in rec["sessions"]),
+                         "generators": ", ".join(gens) or "-"})
+        return render_template("admin.html", current=generator.current(cfg.generator_file),
+                               backends={n: {**b, "status": backend_status(n)}
+                                         for n, b in generator.BACKENDS.items()},
+                               locked=locked, msg=msg, rows=rows, total=cfg.sessions_per_bot)
 
     # ---- chat API ----------------------------------------------------
     def api_session(token):

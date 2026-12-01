@@ -77,6 +77,8 @@ def setup(tmp_path, questionnaire=None):
     cfg.data_dir = str(tmp_path / "data")
     cfg.questionnaire_file = str(tmp_path / "q.json")
     cfg.tz = ZoneInfo("Asia/Tokyo")
+    cfg.admin_token = "adm"
+    cfg.generator_file = str(tmp_path / "generator.json")
     now = [T0]
     app = portal.create_app(cfg, InProcessEngines({k: engine_app(s) for k, s in services.items()}),
                             clock=lambda: now[0])
@@ -151,3 +153,15 @@ def test_saving_blocks_next_session_of_same_bot(tmp_path):
     FakeSession.stores[(True, "Amos")] = {"active": False, "session": 1, "turns": 3, "pending_post": 1}
     r = c.post("/p/tok1/begin")
     assert "notice=saving" in r.headers["Location"]
+
+
+def test_admin_switch_locks_once_data_exists(tmp_path):
+    c, services, now, tmp = setup(tmp_path)
+    assert c.get("/admin/wrong").status_code == 404
+    assert "gpt-4o" in c.get("/admin/adm").get_data(as_text=True)
+    c.post("/admin/adm", data={"backend": "gemma"})
+    assert json.loads((tmp / "generator.json").read_text())["backend"] == "gemma"
+    c.post("/p/tok1/begin")                                   # participant data now exists
+    page = c.post("/admin/adm", data={"backend": "gpt-4o"}).get_data(as_text=True)
+    assert "Locked" in page
+    assert json.loads((tmp / "generator.json").read_text())["backend"] == "gemma"
