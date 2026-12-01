@@ -1,12 +1,134 @@
 {% extends "base.html" %}
-{% block title %}Experimenter{% endblock %}
+{% block title %}LUFY 控制台{% endblock %}
+{% block head %}
+<style>
+  main { max-width: 1080px; }
+  h2 { font-size: 18px; margin: 0 0 12px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .row form { margin:0; }
+  .ok, .bad { display:inline-block; padding:2px 10px; border-radius:999px; font-size:14px; font-weight:600; }
+  .ok { background:#e3f4e8; color:#17643a; }
+  .bad { background:#fde8e8; color:#9b1c1c; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; color:var(--muted); font-weight:600; padding:6px 8px 6px 0; }
+  td { border-top:1px solid var(--line); padding:8px 8px 8px 0; vertical-align:middle; }
+  input.link { width:300px; display:inline-block; font:12px ui-monospace, Menlo, monospace; padding:6px; border:1px solid var(--line); border-radius:6px; }
+  .btn.small { padding:6px 10px; font-size:13px; }
+  .btn.danger { background:#b42318; }
+  .inline label { display:inline; font-weight:400; margin:0 6px 0 0; }
+  .inline input[type=text] { width:200px; display:inline-block; }
+  select { font:inherit; padding:9px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .big { font-size:28px; font-weight:700; }
+  .grid { display:grid; grid-template-columns: repeat(5, 1fr); gap:10px; }
+  .grid > div { border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+</style>
+{% endblock %}
 {% block main %}
-<h1>Experimenter</h1>
+<h1>LUFY 控制台</h1>
 {% if msg %}<div class="notice">{{ msg }}</div>{% endif %}
+{% if err %}<div class="error">{{ err }}</div>{% endif %}
 
+{# ---- 1. system status ---- #}
+{% set all_up = health.A and health.B and health.gemma %}
 <div class="card">
-  <p><b>Reply generator</b> (both LUFY A and LUFY B use the same one)</p>
+  <h2>1. 系統狀態 <a class="muted" href="">（重新整理）</a></h2>
+  <div class="grid">
+    <div>LUFY A<br>{% if health.A %}<span class="ok">在跑</span>{% else %}<span class="bad">沒在跑</span>{% endif %}</div>
+    <div>LUFY B<br>{% if health.B %}<span class="ok">在跑</span>{% else %}<span class="bad">沒在跑</span>{% endif %}</div>
+    <div>gemma（回覆模型）<br>{% if health.gemma %}<span class="ok">在跑</span>{% else %}<span class="bad">沒在跑</span>{% endif %}</div>
+    <div>網站<br><span class="ok">在跑</span></div>
+    <div>對外網址<br>{% if health.funnel.on %}<span class="ok">開著</span>{% else %}<span class="bad">關著</span>{% endif %}</div>
+  </div>
+  {% if health.funnel.error %}<p class="muted">Tailscale：{{ health.funnel.error }}</p>{% endif %}
+  <p class="muted" style="margin-top:12px">受試者的連結開頭：{{ public }}</p>
+  <div class="row">
+    {% if not all_up %}
+    <form method="post"><input type="hidden" name="action" value="start">
+      <button class="btn" type="submit">啟動沒在跑的服務</button></form>
+    {% endif %}
+    {% if health.funnel.on %}
+    <form method="post" onsubmit="return confirm('關掉之後受試者就打不開連結。如果你是用對外網址開這一頁，這一頁也會斷線。確定要關嗎？')">
+      <input type="hidden" name="action" value="funnel_off">
+      <button class="btn secondary" type="submit">關閉對外網址</button></form>
+    {% else %}
+    <form method="post"><input type="hidden" name="action" value="funnel_on">
+      <button class="btn" type="submit">打開對外網址</button></form>
+    {% endif %}
+  </div>
+  {% if all_up and health.funnel.on %}<p class="muted" style="margin-top:12px">全部正常，不用做任何事。</p>{% endif %}
+</div>
+
+{# ---- 2. online now ---- #}
+<div class="card">
+  <h2>2. 現在誰在聊天</h2>
+  {% if online %}
+  <table>
+    <tr><th>編號</th><th>名字</th><th>Bot</th><th>已聊輪數</th><th>開始</th></tr>
+    {% for o in online %}
+    <tr><td>{{ o.code }}</td><td>{{ o.name }}</td><td>LUFY {{ o.bot }}</td><td>{{ o.turns }}</td><td>{{ o.minutes }} 分鐘前</td></tr>
+    {% endfor %}
+  </table>
+  <p class="muted" style="margin-top:10px">有人在聊天時，不要關機、不要重開、不要移資料。閒置 20 分鐘會自動結束。</p>
+  {% else %}
+  <p>現在沒有人在聊天。</p>
+  {% endif %}
+</div>
+
+{# ---- 3. participants ---- #}
+<div class="card">
+  <h2>3. 受試者</h2>
+  <form method="post" class="row inline" style="margin-bottom:14px">
+    <input type="hidden" name="action" value="add">
+    <label for="name">名字（英文字母）</label>
+    <input type="text" id="name" name="name" placeholder="例如 Amos" required pattern="[A-Za-z]{1,20}">
+    <label for="first">先聊</label>
+    <select id="first" name="first">
+      <option value="A" {% if suggest_first == 'A' %}selected{% endif %}>LUFY A</option>
+      <option value="B" {% if suggest_first == 'B' %}selected{% endif %}>LUFY B</option>
+    </select>
+    <button class="btn" type="submit">加入（編號 {{ suggest_code }}）</button>
+  </form>
+  <p class="muted">「先聊」已經幫你選好，讓 A 先和 B 先的人數一樣多，照預設就好。名字會是 LUFY 叫他的名字，加入後不能改。</p>
+  {% if rows %}
+  <table>
+    <tr><th>編號</th><th>名字</th><th>先聊</th><th>A 次數</th><th>B 次數</th><th>輪數 A / B</th><th>錯誤</th><th>問卷</th><th>連結</th><th></th></tr>
+    {% for r in rows %}
+    <tr>
+      <td>{{ r.code }}</td><td>{{ r.name }}</td><td>{{ r.first }}</td>
+      <td>{{ r.A }}/{{ total }}</td><td>{{ r.B }}/{{ total }}</td>
+      <td>{{ r.turns_A }} / {{ r.turns_B }}</td>
+      <td>{% if r.errors %}<span class="bad">{{ r.errors }}</span>{% else %}0{% endif %}</td>
+      <td>{% if r.questionnaire %}已填{% else %}-{% endif %}</td>
+      <td><input class="link" type="text" readonly value="{{ r.link }}" onclick="this.select()">
+        <button class="btn small secondary" type="button" onclick="copyLink(this)">複製連結</button></td>
+      <td>{% if not r.has_data %}
+        <form method="post" onsubmit="return confirm('確定要刪除 {{ r.code }} {{ r.name }}？')">
+          <input type="hidden" name="action" value="remove"><input type="hidden" name="code" value="{{ r.code }}">
+          <button class="btn small secondary" type="submit">刪除</button></form>
+      {% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="muted" style="margin-top:10px">連結一人一個，不要傳錯人。同時附上受試者指南 PDF 和教學影片 LUFY_study_demo.mp4（不是給內田老師的那支）。有對話資料的人不能刪除。</p>
+  {% else %}
+  <p>還沒有受試者。</p>
+  {% endif %}
+</div>
+
+{# ---- 4. numbers ---- #}
+<div class="card">
+  <h2>4. 數字（每週三看一次）</h2>
+  <p><span class="big">{{ "{:,}".format(total_turns) }}</span> / {{ "{:,}".format(goal) }} 輪
+    <span class="muted">（{{ target_people }} 人 × 2 個 bot × {{ target_turns }} 輪）</span></p>
+  <p>錯誤總數：{% if errors %}<span class="bad">{{ errors }}</span> — 大多是 OpenAI 額度用完或網路斷掉，去 OpenAI 的 Billing 頁看看。{% else %}0{% endif %}</p>
+</div>
+
+{# ---- 5. generator ---- #}
+<div class="card">
+  <h2>5. 回覆模型（LUFY A 和 LUFY B 用同一個）</h2>
   <form method="post">
+    <input type="hidden" name="action" value="generator">
     {% for name, b in backends.items() %}
     <label style="font-weight:400">
       <input type="radio" name="backend" value="{{ name }}" {% if name == current %}checked{% endif %} {% if locked %}disabled{% endif %}>
@@ -14,22 +136,37 @@
     </label>
     {% endfor %}
     {% if locked %}
-    <p class="muted">Locked: participants have data, so the generator stays <b>{{ current }}</b> for the whole study.</p>
+    <p class="muted">已鎖定：已經有受試者資料，整個實驗都用 <b>{{ current }}</b>。</p>
     {% else %}
-    <p><button class="btn" type="submit">Save</button></p>
-    <p class="muted">Importance scoring, summaries and the self-disclosure detector always use gpt-4o.</p>
+    <p><button class="btn secondary" type="submit">儲存</button></p>
+    <p class="muted">重要度評分、摘要和 SD 偵測器一律用 gpt-4o。</p>
     {% endif %}
   </form>
 </div>
 
+{# ---- 6. maintenance ---- #}
 <div class="card">
-  <p><b>Progress</b> ({{ total }} sessions per bot)</p>
-  <table style="width:100%; border-collapse:collapse; font-size:14px">
-    <tr style="text-align:left"><th>Code</th><th>Name</th><th>First</th><th>A</th><th>B</th><th>Turns</th><th>Generator</th></tr>
-    {% for r in rows %}
-    <tr style="border-top:1px solid var(--line)"><td>{{ r.code }}</td><td>{{ r.name }}</td><td>{{ r.first }}</td>
-      <td>{{ r.A }}</td><td>{{ r.B }}</td><td>{{ r.turns }}</td><td>{{ r.generators }}</td></tr>
-    {% endfor %}
-  </table>
+  <h2>6. 備份與試跑資料</h2>
+  <form method="post" class="row" style="margin-bottom:16px">
+    <input type="hidden" name="action" value="backup">
+    <button class="btn secondary" type="submit">備份全部資料到桌面</button>
+    <span class="muted">每週一次，結束時再一次。會在桌面多一個 lufy_backup_日期 資料夾，再複製到隨身碟。</span>
+  </form>
+  <form method="post" class="inline" onsubmit="return confirm('確定要把目前所有對話資料移開嗎？（不會刪除）')">
+    <input type="hidden" name="action" value="archive">
+    <p><b>把試跑資料移開</b>：試跑結束、正式開始前做一次。會先停掉 LUFY A/B，把所有對話資料搬到 runs/_smoke_archive/（不刪除），再重新啟動。之後在受試者表格刪掉試跑的人。現在有人在聊天時不能做。</p>
+    <label for="confirm">輸入 ARCHIVE 確認</label>
+    <input type="text" id="confirm" name="confirm" autocomplete="off">
+    <button class="btn danger" type="submit">移開試跑資料</button>
+  </form>
 </div>
+
+<script>
+function copyLink(btn) {
+  const input = btn.previousElementSibling;
+  const done = () => { btn.textContent = '已複製'; setTimeout(() => btn.textContent = '複製連結', 1500); };
+  if (navigator.clipboard) { navigator.clipboard.writeText(input.value).then(done, () => { input.select(); document.execCommand('copy'); done(); }); }
+  else { input.select(); document.execCommand('copy'); done(); }
+}
+</script>
 {% endblock %}

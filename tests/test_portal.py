@@ -64,7 +64,25 @@ class InProcessEngines:
         return r.status_code, r.get_json()
 
 
-def setup(tmp_path, questionnaire=None):
+class FakeRun:
+    """Stands in for subprocess: records commands, answers like tailscale/lsof/scripts would."""
+
+    def __init__(self, funnel_on=False):
+        self.calls, self.funnel_on = [], funnel_on
+
+    def __call__(self, cmd, timeout=20):
+        self.calls.append(cmd)
+        if cmd[1:3] == ["funnel", "status"]:
+            return (0, "# Funnel on:\nhttps://mac-mini.tailtest.ts.net (Funnel on)\n|-- / proxy http://127.0.0.1:8000"
+                    if self.funnel_on else "No serve config")
+        if cmd[1:3] == ["funnel", "--bg"]:
+            self.funnel_on = True
+        if cmd[1:3] == ["funnel", "reset"]:
+            self.funnel_on = False
+        return 0, ""
+
+
+def setup(tmp_path, questionnaire=None, run=None):
     (tmp_path / "participants.json").write_text(json.dumps(
         {"P01": {"name": "Amos", "first": "B", "token": "tok1"}}))
     if questionnaire:
@@ -79,9 +97,11 @@ def setup(tmp_path, questionnaire=None):
     cfg.tz = ZoneInfo("Asia/Tokyo")
     cfg.admin_token = "adm"
     cfg.generator_file = str(tmp_path / "generator.json")
+    cfg.log_dir = str(tmp_path / "logs")
+    cfg.public_url = "https://example.ts.net"
     now = [T0]
     app = portal.create_app(cfg, InProcessEngines({k: engine_app(s) for k, s in services.items()}),
-                            clock=lambda: now[0])
+                            clock=lambda: now[0], run=run or FakeRun())
     return app.test_client(), services, now, tmp_path
 
 
@@ -162,6 +182,63 @@ def test_admin_switch_locks_once_data_exists(tmp_path):
     c.post("/admin/adm", data={"backend": "gemma"})
     assert json.loads((tmp / "generator.json").read_text())["backend"] == "gemma"
     c.post("/p/tok1/begin")                                   # participant data now exists
-    page = c.post("/admin/adm", data={"backend": "gpt-4o"}).get_data(as_text=True)
-    assert "Locked" in page
+    page = c.post("/admin/adm", data={"backend": "gpt-4o"}, follow_redirects=True).get_data(as_text=True)
+    assert "已鎖定" in page
     assert json.loads((tmp / "generator.json").read_text())["backend"] == "gemma"
+
+
+def test_console_adds_lists_and_removes_participants(tmp_path):
+    c, services, now, tmp = setup(tmp_path)
+    page = c.get("/admin/adm").get_data(as_text=True)
+    assert "https://example.ts.net/p/tok1" in page and "編號 P02" in page   # Amos is first=B, so A is suggested
+    r = c.post("/admin/adm", data={"action": "add", "name": "Ellen", "first": "A"}, follow_redirects=True)
+    assert "已加入 P02" in r.get_data(as_text=True)
+    codes = json.loads((tmp / "participants.json").read_text())
+    assert codes["P02"]["name"] == "Ellen" and codes["P02"]["first"] == "A" and len(codes["P02"]["token"]) > 10
+    assert c.get(f"/p/{codes['P02']['token']}").status_code == 200          # the new link works at once
+    bad = c.post("/admin/adm", data={"action": "add", "name": "Ellen 2", "first": "A"}, follow_redirects=True)
+    assert "英文字母" in bad.get_data(as_text=True)
+    dup = c.post("/admin/adm", data={"action": "add", "name": "ellen", "first": "B"}, follow_redirects=True)
+    assert "已經有人用了" in dup.get_data(as_text=True)
+    c.post("/p/tok1/begin")                                                 # Amos now has data
+    r = c.post("/admin/adm", data={"action": "remove", "code": "P01"}, follow_redirects=True)
+    assert "不能刪除" in r.get_data(as_text=True)
+    assert "P01" in json.loads((tmp / "participants.json").read_text())
+    c.post("/admin/adm", data={"action": "remove", "code": "P02"})
+    assert "P02" not in json.loads((tmp / "participants.json").read_text())
+    page = c.get("/admin/adm").get_data(as_text=True)
+    assert "現在誰在聊天" in page and "Amos" in page.split("現在誰在聊天")[1].split("3. 受試者")[0]
+
+
+def test_console_funnel_and_start_buttons(tmp_path):
+    run = FakeRun()
+    c, services, now, tmp = setup(tmp_path, run=run)
+    page = c.get("/admin/adm").get_data(as_text=True)
+    assert "打開對外網址" in page and "啟動沒在跑的服務" in page             # engines are not on real ports here
+    c.post("/admin/adm", data={"action": "funnel_on"})
+    assert run.calls[-1][1:] == ["funnel", "--bg", "8000"]
+    page = c.get("/admin/adm").get_data(as_text=True)
+    assert "關閉對外網址" in page and "https://mac-mini.tailtest.ts.net/p/tok1" in page
+    c.post("/admin/adm", data={"action": "funnel_off"})
+    assert run.calls[-1][1:] == ["funnel", "reset"]
+    c.post("/admin/adm", data={"action": "start"})
+    assert [cmd[1].rsplit("/", 1)[1] for cmd in run.calls[-2:]] == ["start_gemma.sh", "run_all.sh"]
+
+
+def test_console_archive_needs_confirmation_and_nobody_online(tmp_path, monkeypatch):
+    from study import console
+    run = FakeRun()
+    c, services, now, tmp = setup(tmp_path, run=run)
+    (tmp / "A" / "memories").mkdir(parents=True)
+    monkeypatch.setattr(console, "stop_engines", lambda engines, run: True)
+    r = c.post("/admin/adm", data={"action": "archive", "confirm": "no"}, follow_redirects=True)
+    assert "ARCHIVE" in r.get_data(as_text=True) and (tmp / "A" / "memories").exists()
+    c.post("/p/tok1/begin")                                                 # Amos is chatting
+    r = c.post("/admin/adm", data={"action": "archive", "confirm": "ARCHIVE"}, follow_redirects=True)
+    assert "有人在聊天" in r.get_data(as_text=True)
+    c.post("/api/tok1/stop", json={})
+    r = c.post("/admin/adm", data={"action": "archive", "confirm": "ARCHIVE"}, follow_redirects=True)
+    assert "沒有刪除" in r.get_data(as_text=True)
+    assert not (tmp / "A" / "memories").exists() and not (tmp / "data").exists()
+    assert list((tmp / "_smoke_archive").glob("*/A/memories"))
+    assert "已鎖定" not in c.get("/admin/adm").get_data(as_text=True)     # generator unlocked again

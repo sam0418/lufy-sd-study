@@ -95,12 +95,21 @@ runs/
 ```
 
 1. Python 3.11: `pip install -r lufy/requirements.txt -r requirements-study.txt`.
-2. `python -m study.admin links --base https://<mac>.<tailnet>.ts.net` gives every
-   participant a token and prints their links.
-3. `scripts/run_all.sh` starts both engines and the portal.
-4. `tailscale funnel --bg 8000` publishes the portal (only the portal).
-5. Keep the Mac awake (`caffeinate -dims &` or System Settings).
-6. Progress: `python -m study.progress --logs runs/logs`.
+2. Start everything: double-click `啟動控制台.command` in Finder (or run
+   `scripts/start_console.sh`). It keeps the Mac awake, starts gemma, both
+   engines and the portal (skipping whatever already runs), and opens the
+   experimenter console at `/admin/<ADMIN_TOKEN>`.
+3. In the console: turn the public address (Tailscale Funnel) on, add
+   participants (code, token and the balanced first bot are filled in), copy
+   each personal link, watch who is online, progress and errors, back up
+   `runs/` to the Desktop, and move pilot data aside before the real study.
+4. Stop: `scripts/stop_all.sh` (add `--gemma` to stop the model server too;
+   never `pkill mlx_vlm`, other models run on this Mac).
+
+The command-line tools still work: `python -m study.admin links --base <url>`,
+`python -m study.progress --logs runs/logs`, `python -m study.smoke --archive`.
+`PUBLIC_URL` in `runs/portal/.env` sets the start of the links when Funnel
+does not report its address.
 
 Note: `lufy/roberta/inference_large.py` sets `CUDA_VISIBLE_DEVICES=4` (the
 authors' server). On a one-GPU machine that hides the GPU, so RoBERTa runs on

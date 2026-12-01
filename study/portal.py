@@ -18,7 +18,7 @@ import requests
 from dotenv import load_dotenv
 from flask import Flask, abort, jsonify, redirect, render_template, request, url_for
 
-from . import generator, schedule
+from . import console, generator, progress, schedule, smoke
 from .participants import Registry
 
 MAX_TEXT = 2000
@@ -40,6 +40,11 @@ class PortalConfig:
         self.target_min = float(e("SESSION_TARGET_MIN", "30"))
         self.admin_token = e("ADMIN_TOKEN", "")  # empty = admin page off
         self.generator_file = os.path.abspath(e("GENERATOR_FILE", "../generator.json"))
+        self.log_dir = os.path.abspath(e("LOG_DIR", "../logs"))
+        # participants' links start with this (the Tailscale Funnel address of the Mac mini)
+        self.public_url = e("PUBLIC_URL", "https://mac-mini.tailf3fdae.ts.net").rstrip("/")
+        self.target_turns = int(e("TARGET_TURNS_PER_BOT", "300"))
+        self.target_people = int(e("TARGET_PARTICIPANTS", "10"))
 
 
 class EngineDown(Exception):
@@ -81,13 +86,14 @@ class Store:
             return json.load(f)
 
     def save(self, code, record):
+        os.makedirs(self.dir, exist_ok=True)  # the folder is moved away when pilot data is archived
         path = os.path.join(self.dir, f"{code}.json")
         with open(path + ".tmp", "w", encoding="utf-8") as f:
             json.dump(record, f, ensure_ascii=False, indent=2)
         os.replace(path + ".tmp", path)
 
 
-def create_app(cfg=None, engines=None, clock=time.time):
+def create_app(cfg=None, engines=None, clock=time.time, run=console.default_run):
     cfg = cfg or PortalConfig()
     engines = engines or EngineClient(cfg.engines)
     registry = Registry(cfg.participants_file)
@@ -240,31 +246,107 @@ def create_app(cfg=None, engines=None, clock=time.time):
             ok = False
         return "server running" if ok else "server NOT reachable"
 
+    def open_sessions():
+        out = []
+        for code, p in registry.codes().items():
+            s = open_session(store.load(code))
+            if s:
+                out.append({"code": code, "name": p["name"], "bot": s["bot"], "turns": s.get("turns", 0),
+                            "minutes": int((clock() - s["started"]) // 60)})
+        return out
+
+    def admin_action(action, form):
+        """One console button. Returns the message to show; raises ValueError for a refusal."""
+        runs_dir = os.path.dirname(cfg.participants_file)
+        if action == "generator":
+            want = form.get("backend")
+            if has_data():
+                raise ValueError("已鎖定：已經有受試者資料，回覆模型不能再改（整個實驗要用同一個）。")
+            if want not in generator.BACKENDS:
+                raise ValueError("沒有這個模型。")
+            generator.write_choice(want, cfg.generator_file)
+            return f"回覆模型已改成 {want}，之後的 session 會用它。"
+        if action == "add":
+            code = registry.add(form.get("name"), form.get("first"))
+            return f"已加入 {code}。在下面的表格按「複製連結」，傳給這位受試者。"
+        if action == "remove":
+            code = form.get("code", "")
+            if store.load(code)["sessions"]:
+                raise ValueError(f"{code} 已經有對話資料，不能刪除。"
+                                 "如果是試跑資料，用最下面的「把試跑資料移開」。")
+            registry.remove(code)
+            return f"已刪除 {code}。"
+        if action == "funnel_on":
+            code, out = console.funnel(True, cfg.port, run)
+            if code != 0:
+                raise ValueError("對外網址打不開：" + out[-300:])
+            return "對外網址已打開，受試者可以用連結進來了。"
+        if action == "funnel_off":
+            code, out = console.funnel(False, cfg.port, run)
+            if code != 0:
+                raise ValueError("對外網址關不掉：" + out[-300:])
+            return "對外網址已關閉，受試者現在打不開連結。"
+        if action == "start":
+            ok, out = console.start_missing(run)
+            if not ok:
+                raise ValueError("啟動失敗：" + out[-400:])
+            return "沒在跑的都啟動了。gemma 要大約 1 分鐘載入，等一下再重新整理這頁。"
+        if action == "backup":
+            return "已備份到 " + console.backup(runs_dir)
+        if action == "archive":
+            if form.get("confirm", "").strip() != "ARCHIVE":
+                raise ValueError("請在框框裡輸入 ARCHIVE 確認。")
+            if open_sessions():
+                raise ValueError("現在有人在聊天，等沒人在線上再做。")
+            if not console.stop_engines(cfg.engines, run):
+                raise ValueError("LUFY A/B 停不下來，什麼都沒有移動。")
+            dest, moved = smoke.archive(runs_dir, quiet=True, data_dir=cfg.data_dir, log_dir=cfg.log_dir)
+            ok, out = console.start_missing(run)
+            note = "" if ok else " 但 LUFY A/B 沒有重新啟動：請按「啟動沒在跑的服務」。"
+            return (f"已把 {len(moved)} 個資料夾／檔案移到 {dest}（沒有刪除）。"
+                    f"接著在表格裡刪掉試跑的受試者。{note}")
+        raise ValueError("不認得的動作。")
+
     @app.route("/admin/<token>", methods=["GET", "POST"])
     def admin(token):
         if not cfg.admin_token or token != cfg.admin_token:
             abort(404)
-        locked = has_data()
-        msg = None
         if request.method == "POST":
-            want = request.form.get("backend")
-            if locked:
-                msg = "Locked: participant data exists, so the generator can no longer change."
-            elif want in generator.BACKENDS:
-                generator.write_choice(want, cfg.generator_file)
-                msg = f"Generator set to {want}. New sessions use it."
+            # old form (generator radio only) had no action field
+            action = request.form.get("action") or ("generator" if "backend" in request.form else "")
+            try:
+                return redirect(url_for("admin", token=token, msg=admin_action(action, request.form)))
+            except ValueError as e:
+                return redirect(url_for("admin", token=token, err=str(e)))
+        locked = has_data()
+        health = console.status(cfg.engines, generator.BACKENDS["gemma"]["base_url"], run)
+        base = health["funnel"]["url"] or cfg.public_url
+        turns, _, errors, _ = progress.summarize(cfg.log_dir)
+        codes = registry.ensure_tokens()
         rows = []
-        for code, p in registry.codes().items():
+        for code, p in codes.items():
             rec = store.load(code)
             done = schedule.progress(rec, p["first"])
             gens = sorted({s.get("generator") or "?" for s in rec["sessions"]})
             rows.append({"code": code, "name": p["name"], "first": p["first"], "A": done.get("A", 0),
                          "B": done.get("B", 0), "turns": sum(s.get("turns", 0) for s in rec["sessions"]),
-                         "generators": ", ".join(gens) or "-"})
+                         "turns_A": turns.get((code, "A"), 0), "turns_B": turns.get((code, "B"), 0),
+                         "errors": errors.get((code, "A"), 0) + errors.get((code, "B"), 0),
+                         "generators": ", ".join(gens) or "-", "has_data": bool(rec["sessions"]),
+                         "questionnaire": rec.get("questionnaire") is not None,
+                         "link": f"{base}/p/{p['token']}"})
+        total = sum(turns.values())
+        goal = cfg.target_turns * cfg.target_people * 2
+        suggest_code, suggest_first = registry.suggest()
         return render_template("admin.html", current=generator.current(cfg.generator_file),
                                backends={n: {**b, "status": backend_status(n)}
                                          for n, b in generator.BACKENDS.items()},
-                               locked=locked, msg=msg, rows=rows, total=cfg.sessions_per_bot)
+                               locked=locked, msg=request.args.get("msg"), err=request.args.get("err"),
+                               rows=rows, total=cfg.sessions_per_bot, health=health, public=base,
+                               online=open_sessions(), total_turns=total, goal=goal,
+                               errors=sum(errors.values()), suggest_code=suggest_code,
+                               suggest_first=suggest_first, target_turns=cfg.target_turns,
+                               target_people=cfg.target_people)
 
     # ---- chat API ----------------------------------------------------
     def api_session(token):

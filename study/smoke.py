@@ -92,16 +92,21 @@ def check_files(name):
     return report
 
 
-def archive():
-    dest = os.path.join(RUNS, "_smoke_archive", time.strftime("%Y%m%d-%H%M%S"))
+def archive(runs=RUNS, quiet=False, data_dir=None, log_dir=None):
+    """Move all participant data aside (nothing deleted). Stop the engines first. Returns the folder."""
+    dest = os.path.join(runs, "_smoke_archive", time.strftime("%Y%m%d-%H%M%S"))
+    data_dir = data_dir or os.path.join(runs, "portal", "data")
+    log_dir = log_dir or os.path.join(runs, "logs")
     moved = []
-    for src in glob.glob(os.path.join(RUNS, "[AB]", "memories")) + glob.glob(os.path.join(RUNS, "portal", "data")) \
-            + glob.glob(os.path.join(RUNS, "logs", "bot_*.jsonl")):
-        target = os.path.join(dest, os.path.relpath(src, RUNS))
+    for src in glob.glob(os.path.join(runs, "[AB]", "memories")) + glob.glob(data_dir) \
+            + glob.glob(os.path.join(log_dir, "bot_*.jsonl")):
+        target = os.path.join(dest, os.path.relpath(src, runs))
         os.makedirs(os.path.dirname(target), exist_ok=True)
         shutil.move(src, target)
         moved.append(src)
-    print(f"moved {len(moved)} paths to {dest} (stop the services first; nothing deleted)")
+    if not quiet:
+        print(f"moved {len(moved)} paths to {dest} (stop the services first; nothing deleted)")
+    return dest, moved
 
 
 def main():

@@ -16,6 +16,7 @@ the bot's own run directory (bindings.json).
 import json
 import os
 import re
+import secrets
 import threading
 
 NAME_RE = re.compile(r"^[A-Za-z]{1,20}$")
@@ -40,6 +41,60 @@ class Registry:
                 raise ValueError(f"{code}: name {p['name']!r} already used by {seen[p['name']]}")
             seen[p["name"]] = code
         return codes
+
+    # ---- editing (experimenter console) --------------------------------
+    def _write(self, codes):
+        tmp = self.participants_file + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(codes, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, self.participants_file)
+
+    def suggest(self):
+        """Next free code (P01, P02, ...) and the first bot that keeps A-first and B-first balanced."""
+        codes = self.codes() if os.path.exists(self.participants_file) else {}
+        nums = [int(c[1:]) for c in codes if re.fullmatch(r"P\d+", c)]
+        n = max([n for n in nums if n > 0], default=0) + 1
+        firsts = [p.get("first") for p in codes.values()]
+        first = "B" if firsts.count("A") > firsts.count("B") else "A"
+        return f"P{n:02d}", first
+
+    def add(self, name, first, code=None):
+        """Add a participant with a fresh token. Returns the new code; raises ValueError on bad input."""
+        name = (name or "").strip()
+        if not NAME_RE.match(name):
+            raise ValueError("名字只能用 1–20 個英文字母，不能有空格、數字或中文。")
+        if first not in ("A", "B"):
+            raise ValueError("先聊的 bot 要選 A 或 B。")
+        with _lock:
+            codes = self.codes() if os.path.exists(self.participants_file) else {}
+            code = (code or self.suggest()[0]).strip().upper()
+            if not re.fullmatch(r"P\d{1,3}", code):
+                raise ValueError("編號要像 P01 這樣。")
+            if code in codes:
+                raise ValueError(f"{code} 已經存在。")
+            if any(p["name"].lower() == name.lower() for p in codes.values()):
+                raise ValueError(f"名字 {name} 已經有人用了，加一個字母區分。")
+            codes[code] = {"name": name, "first": first, "token": secrets.token_urlsafe(16)}
+            self._write(codes)
+            return code
+
+    def remove(self, code):
+        with _lock:
+            codes = self.codes()
+            if codes.pop(code, None) is None:
+                raise ValueError(f"{code} 不存在。")
+            self._write(codes)
+
+    def ensure_tokens(self):
+        """Give every participant a token (kept if present). Returns the codes."""
+        with _lock:
+            codes = self.codes()
+            missing = [p for p in codes.values() if not p.get("token")]
+            for p in missing:
+                p["token"] = secrets.token_urlsafe(16)
+            if missing:
+                self._write(codes)
+            return codes
 
     def _bindings(self):
         if not os.path.exists(self.bindings_file):

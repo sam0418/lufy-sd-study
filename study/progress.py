@@ -9,19 +9,17 @@ import os
 from collections import defaultdict
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--logs", default="logs")
-    ap.add_argument("--target", type=int, default=300)
-    args = ap.parse_args()
-
+def summarize(logs_dir):
+    """Per (code, bot): turns, set of sessions, errors; plus the bots seen."""
     turns = defaultdict(int)
     sessions = defaultdict(set)
     errors = defaultdict(int)
     bots = set()
-    for path in glob.glob(os.path.join(args.logs, "bot_*.jsonl")):
+    for path in glob.glob(os.path.join(logs_dir, "bot_*.jsonl")):
         with open(path, encoding="utf-8") as f:
             for line in f:
+                if not line.strip():
+                    continue
                 e = json.loads(line)
                 key = (e.get("code"), e["bot"])
                 bots.add(e["bot"])
@@ -30,7 +28,16 @@ def main():
                     sessions[key].add(e["session"])
                 elif e["event"] in ("turn_error", "post_error", "reply_failed"):
                     errors[key] += 1
+    return turns, sessions, errors, bots
 
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--logs", default="logs")
+    ap.add_argument("--target", type=int, default=300)
+    args = ap.parse_args()
+
+    turns, sessions, errors, bots = summarize(args.logs)
     codes = sorted({c for c, _ in turns} | {c for c, _ in errors if c})
     bots = sorted(bots)
     print(f"{'code':6}" + "".join(f"{'bot ' + b + ' turns/sessions':>24}" for b in bots) + f"{'errors':>8}")
