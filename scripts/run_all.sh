@@ -19,7 +19,8 @@ port() {  # dir, default
 start() {  # dir, module, health path, default port
   local p; p="$(port "$1" "$4")"
   if curl -sf -m 3 "http://127.0.0.1:$p$3" >/dev/null; then echo "$1 already running (port $p)"; return; fi
-  (cd "$ROOT/runs/$1" && PYTHONPATH="$ROOT" nohup "$PY" -m "$2" >> "$ROOT/runs/logs/$1.out" 2>&1 &)
+  # only the server goes to the background, with no tie to this terminal (or to the console's call)
+  (cd "$ROOT/runs/$1" || exit 1; PYTHONPATH="$ROOT" nohup "$PY" -m "$2" >> "$ROOT/runs/logs/$1.out" 2>&1 < /dev/null &)
   echo "started $1 ($2, port $p)"
 }
 start A study.engine_server /health 8001
