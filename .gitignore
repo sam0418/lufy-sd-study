@@ -16,3 +16,5 @@ runs/logs/*.out
 runs/generator.json
 runs/_smoke_archive/
 runs/_admin_snapshot.html
+# experimenter-only files with the console password: never in git
+private/
