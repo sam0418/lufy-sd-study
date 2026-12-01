@@ -15,3 +15,4 @@ runs/logs/*.out
 .venv/
 runs/generator.json
 runs/_smoke_archive/
+runs/_admin_snapshot.html
