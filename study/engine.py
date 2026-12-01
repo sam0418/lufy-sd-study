@@ -12,6 +12,9 @@ unchanged. Differences from chat.py, all identical across conditions:
     so that is once per session; we redraw it at session start to match.
   * End of session runs SD tagging before forgetting, and in the lufy_sd
     condition uses forget_mechanism_sd_first instead of forget_mechanism_wisely.
+  * The model that writes replies is chosen by study.generator (gpt-4o as in
+    LUFY, or a local gemma). It is fixed at session start, saved in the state,
+    and applied before every reply. IPE, summaries and SD tagging keep gpt-4o.
 
 All paths are relative to cwd, exactly like LUFY: one process = one condition.
 """
@@ -35,6 +38,7 @@ from IPE import IPE
 from relevant_memory_current_context import relevant_memory_current_context
 from summarize_wisely import summarize_wisely
 
+from . import generator
 from .forget_sd_first import forget_mechanism_sd_first
 from .sd_tagging import tag_session
 
@@ -79,6 +83,13 @@ def _retrieve(index, query, session, cutoff):
     return [i for i, _ in scored[:2]]
 
 
+def _use_generator(name):
+    """Point LUFY's reply modules at the chosen model (both read a module-level `client`)."""
+    c = generator.client_for(name)
+    generate_mod.client = c
+    gfc_mod.client = c
+
+
 def _load_index(root):
     return load_index_from_storage(storage_context=StorageContext.from_defaults(persist_dir=root))
 
@@ -116,6 +127,8 @@ class LufySession:
         coin = random.random()  # redraw per session, as a fresh chat.py process would
         generate_mod.random_number = coin
         gfc_mod.random_number = coin
+        gen = generator.current()
+        _use_generator(gen)
 
         if os.path.exists(self.conv_dir):
             session = len(os.listdir(self.conv_dir)) + 1
@@ -140,7 +153,7 @@ class LufySession:
 
         now = time.time()
         self._save({"active": True, "session": session, "response": response, "n": 1,
-                    "started_at": now, "last_at": now, "turns": 0, "coin": coin})
+                    "started_at": now, "last_at": now, "turns": 0, "coin": coin, "generator": gen})
         return shown, session
 
     # ---- one user message --------------------------------------------
@@ -149,6 +162,7 @@ class LufySession:
         st = self.state()
         session, response, n = st["session"], st["response"], st["n"]
         generate_mod.random_number = st["coin"]
+        _use_generator(st.get("generator", generator.DEFAULT))
 
         # save (previous LUFY line, this user line) as one memory
         current_conversation = (f'utterance by LUFY: "{response}"' + "," + f' response by {self.name}: "{query}"')

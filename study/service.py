@@ -60,7 +60,8 @@ class ConditionService:
     def state(self, name):
         sess = self._session(name)
         st = sess.state()
-        out = {k: st.get(k) for k in ("active", "session", "turns", "started_at", "last_at", "pending_post")}
+        out = {k: st.get(k) for k in ("active", "session", "turns", "started_at", "last_at", "pending_post",
+                                      "generator")}
         out["active"] = bool(out["active"])
         out["history"] = self.history(sess, name) if st.get("active") else []
         return out
@@ -95,8 +96,10 @@ class ConditionService:
                 raise Refused("saving")
             t0 = time.time()
             shown, session = sess.start()
-            self.log(event="start", code=code, session=session, bot_text=shown, latency=time.time() - t0)
-            return {"session": session, "text": shown, "resumed": False}
+            gen = sess.state().get("generator")
+            self.log(event="start", code=code, session=session, bot_text=shown, latency=time.time() - t0,
+                     generator=gen)
+            return {"session": session, "text": shown, "resumed": False, "generator": gen}
         finally:
             lock.release()
 
@@ -118,7 +121,7 @@ class ConditionService:
                 raise Refused("error")
             st2 = sess.state()
             self.log(event="turn", code=code, session=session, turn=st2["turns"], user_text=text,
-                     bot_text=response, latency=time.time() - t0)
+                     bot_text=response, latency=time.time() - t0, generator=st2.get("generator"))
             return {"session": session, "text": response, "turns": st2["turns"]}
         finally:
             lock.release()

@@ -18,9 +18,13 @@ def test_session1_flow(tmp_path, monkeypatch):
         return f"bot{len(calls)}"
 
     monkeypatch.setattr(engine.generate_mod, "generate", fake_generate)
+    (tmp_path / "generator.json").write_text('{"backend": "gemma"}')
+    monkeypatch.setenv("GENERATOR_FILE", str(tmp_path / "generator.json"))
     s = engine.LufySession("Amos")
     shown, session = s.start()
     assert session == 1 and "self introduction" in shown and s.active
+    assert s.state()["generator"] == "gemma" and engine.generate_mod.client.name == "gemma"
+    (tmp_path / "generator.json").write_text('{"backend": "gpt-4o"}')  # changed mid-session
 
     r1, _ = s.turn("I'm Amos from Malaysia")
     r2, _ = s.turn("I study robotics")
@@ -35,6 +39,7 @@ def test_session1_flow(tmp_path, monkeypatch):
     assert lines[0].startswith('utterance by LUFY: "Hi, I\'m LUFY') and 'response by Amos: "I\'m Amos' in lines[0]
     assert 'utterance by LUFY: "bot1", response by Amos: "I study robotics"' == lines[1]
     assert s.state()["turns"] == 3
+    assert engine.generate_mod.client.name == "gemma"  # a session keeps its generator
 
     assert s.close() == 1 and not s.active
     assert s.state()["pending_post"] == 1
