@@ -13,3 +13,4 @@ runs/portal/.env
 runs/questionnaire.json
 runs/logs/*.out
 .venv/
+runs/generator.json

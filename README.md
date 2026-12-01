@@ -20,6 +20,23 @@ phone / laptop ──https──▶ portal :8000 (public via Tailscale Funnel)
                              └──▶ engine B :8002 (127.0.0.1 only, runs/B)
 ```
 
+## Two routes: who writes the replies
+
+`runs/generator.json` (set on the admin page, `/admin/<ADMIN_TOKEN>`) picks the
+model that writes LUFY's replies, for both bots at once:
+
+| Route | Replies | Everything else |
+|-------|---------|-----------------|
+| `gpt-4o` (default) | gpt-4o, as in LUFY | gpt-4o |
+| `gemma` | local gemma-4-26B-A4B (4-bit) via `scripts/start_gemma.sh` | gpt-4o (IPE, summaries, SD detector) |
+
+The choice locks once any participant has data, so a study never mixes routes;
+every session and log line records the generator it used. With `gemma`, A vs. B
+is still a clean comparison (same generator on both sides); comparing absolute
+numbers with the LUFY paper is descriptive only, since the generator differs.
+`python -m study.bench_generator gemma` times replies and shows whether the
+model uses the retrieved memory (the last test turn can only be answered from it).
+
 ## What changed vs. LUFY
 
 `lufy/` is LUFY-EVO `Code/` (= upstream LUFY plus a `perplexity.py`
