@@ -19,7 +19,7 @@ LUFY 遺忘時，含有**自我揭露（self-disclosure, SD）**的記憶會先�
 | **條件** | A = 原版 LUFY · B = LUFY + SD。受試者只看得到「A」和「B」，不出現系統名稱（2026-12-02 會議決定）；兩個 bot 自我介紹時都叫 LUFY，和 LUFY 的實驗流程一樣 |
 | **操弄** | 只有遺忘的順序不同；prompt、檢索、保留數量、回覆模型都一樣 |
 | **受試者** | 10 人，受試者內設計，A／B 先後順序平衡 |
-| **次數** | 每個 bot 4 次 × 約 10 分鐘，每個 bot 一天一次（每個 bot 約 80 輪，估計）。LUFY 原本是 30 分鐘，2026-12-02 會議為了減少受試者疲勞改短 |
+| **次數** | 每個 bot 4 次 × 約 10 分鐘，不限一天幾次（每個 bot 約 80 輪，估計）。LUFY 原本是 30 分鐘，2026-12-02 會議為了減少受試者疲勞改短 |
 | **不包含** | 只看 SD、不用 LUFY 分數的第三個條件，在 2026-12-02 會議討論後決定不做：B 已經結合 LUFY 的排序和 SD。之後可以用收集到的資料離線跑 |
 | **評估** | 照 LUFY 論文（記憶問答正確率、3 位評分者評分、保留率），另加 SD 記憶保留率 |
 | **介面** | 網站，受試者在家用手機或電腦 |
@@ -108,12 +108,13 @@ flowchart LR
     Q1 --> C2["和另一個 bot 聊<br/>約 10 分鐘"]
     C2 --> Q2["寫 3 組問答"]
     Q2 --> N{"每個 bot<br/>都滿 4 次了？"}
-    N -- "還沒：明天再來" --> H
+    N -- "還沒：下一段" --> C1
     N -- 是 --> QN["問卷<br/>（有設定才會出現）"] --> X["完成"]
 ```
 
-規則（`study/schedule.py`）：兩個 bot 輪流，先聊受試者的 `first` bot；每個 bot 一天最多一次
-（以東京時間算）；3 組問答寫完才能做下一步；完全沒有發訊息的 session 不算。
+規則（`study/schedule.py`）：兩個 bot 輪流，先聊受試者的 `first` bot；不限一天幾次，8 段可以
+一次做完；3 組問答寫完才能做下一步；完全沒有發訊息的 session 不算。遺忘以 session 計算
+（LUFY 算的是第幾次，不是過了幾天），聊天一結束就開始，在受試者寫問答的時候進行。
 
 ---
 
@@ -250,7 +251,8 @@ cp runs/participants.example.json runs/participants.json
 | `PUBLIC_URL` | `https://mac-mini.tailf3fdae.ts.net` | Funnel 沒回報網址時，受試者連結的開頭 |
 | `SESSIONS_PER_BOT` | 4 | 每位受試者每個 bot 的次數 |
 | `SESSION_TARGET_MIN` | 10 | 幾分鐘後顯示「可以結束了」 |
-| `STUDY_TZ` | Asia/Tokyo | 「每個 bot 一天一次」的換日時區 |
+| `MAX_PER_BOT_PER_DAY` | 0 | 每個 bot 一天最多幾次；0＝不限 |
+| `STUDY_TZ` | Asia/Tokyo | 換日時區，只有 `MAX_PER_BOT_PER_DAY` > 0 時才用到 |
 | `TARGET_TURNS_PER_BOT`、`TARGET_PARTICIPANTS` | 80、10 | 控制台顯示的目標（80 是估計：每次 10 分鐘約 20 輪） |
 
 ## 測試

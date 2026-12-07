@@ -36,7 +36,7 @@ class PortalConfig:
         self.questionnaire_file = os.path.abspath(e("QUESTIONNAIRE_FILE", "../questionnaire.json"))
         self.tz = ZoneInfo(e("STUDY_TZ", "Asia/Tokyo"))
         self.sessions_per_bot = int(e("SESSIONS_PER_BOT", "4"))
-        self.max_per_bot_per_day = int(e("MAX_PER_BOT_PER_DAY", "1"))
+        self.max_per_bot_per_day = int(e("MAX_PER_BOT_PER_DAY", "0"))
         self.target_min = float(e("SESSION_TARGET_MIN", "10"))  # 10 min since the 12/2 meeting (fatigue); LUFY used 30
         self.admin_token = e("ADMIN_TOKEN", "")  # empty = admin page off
         self.generator_file = os.path.abspath(e("GENERATOR_FILE", "../generator.json"))

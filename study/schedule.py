@@ -3,8 +3,10 @@
 Rules (defaults; set in the portal's .env):
   * Each bot gets SESSIONS_PER_BOT sessions (4).
   * The bots alternate, the participant's `first` bot first: A, B, A, B, ...
-  * At most MAX_PER_BOT_PER_DAY sessions per bot per local day (1), so 4
-    sessions take at least 4 days, as in the LUFY study.
+  * No daily limit by default: a participant can do every session in one
+    sitting. Forgetting runs per session (LUFY counts sessions, not days) and
+    starts as soon as a chat ends, while the 3 QA pairs are being written.
+    MAX_PER_BOT_PER_DAY > 0 brings back a per-bot daily limit.
   * After every session, the 3 question-answer pairs come before anything else.
   * A session ended with no messages does not count and needs no QA.
   * After the last session: the questionnaire (if one is configured), then done.
@@ -25,7 +27,7 @@ def counted(record):
     return [s for s in record["sessions"] if s.get("ended") is None or s.get("turns", 0) > 0]
 
 
-def next_step(record, first, now, tz, sessions_per_bot=4, max_per_bot_per_day=1, has_questionnaire=False):
+def next_step(record, first, now, tz, sessions_per_bot=4, max_per_bot_per_day=0, has_questionnaire=False):
     """Return (step, detail):
     ("resume", bot) · ("qa", index into record["sessions"]) · ("chat", bot) ·
     ("wait", bot) — that bot's turn, but today's limit is used · ("questionnaire", None) · ("done", None)
@@ -46,6 +48,8 @@ def next_step(record, first, now, tz, sessions_per_bot=4, max_per_bot_per_day=1,
         return "done", None
 
     bot = first if done[first] == done[second] else second
+    if max_per_bot_per_day <= 0:
+        return "chat", bot
     today = local_date(now, tz)
     today_count = sum(1 for s in counted(record)
                       if s["bot"] == bot and local_date(s["started"], tz) == today)

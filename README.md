@@ -21,7 +21,7 @@ are kept first.
 | **Conditions** | A = original LUFY · B = LUFY + SD. Participants only see “A” and “B” (no system names, as agreed on 2026-12-02); both bots introduce themselves as LUFY, as in the LUFY protocol |
 | **Manipulation** | Forgetting order only: same prompts, retrieval, retention budget and reply model |
 | **Participants** | 10, within-subjects, order of A/B balanced |
-| **Sessions** | 4 per bot × about 10 min, one per bot per day (about 80 turns per bot, estimate). LUFY used 30 min; shortened on 2026-12-02 to limit fatigue |
+| **Sessions** | 4 per bot × about 10 min, no daily limit (about 80 turns per bot, estimate). LUFY used 30 min; shortened on 2026-12-02 to limit fatigue |
 | **Not included** | A third condition with SD only (no LUFY scores) was discussed on 2026-12-02 and left out: B already combines LUFY’s ranking with SD. It may be run later offline on the collected data |
 | **Measures** | As in the LUFY paper (memory QA accuracy, ratings by 3 raters, retention), plus SD-memory retention |
 | **Interface** | A website used at home on a phone or computer |
@@ -113,13 +113,15 @@ flowchart LR
     Q1 --> C2["Chat with other bot<br/>~10 min"]
     C2 --> Q2["3 QA pairs"]
     Q2 --> N{"4 sessions<br/>per bot done?"}
-    N -- "no: come back tomorrow" --> H
+    N -- "no: next chat" --> C1
     N -- yes --> QN["Questionnaire<br/>(if configured)"] --> X["Done"]
 ```
 
 Rules (`study/schedule.py`): bots alternate, the participant’s `first` bot
-first; at most one session per bot per day (Tokyo time); the three QA pairs
-are required before anything else; a session with no messages does not count.
+first; no daily limit, so all 8 sessions can be done in one sitting; the three
+QA pairs are required before anything else; a session with no messages does not
+count. Forgetting is per session (LUFY counts sessions, not days); it starts the
+moment a chat ends and runs while the participant writes the QA pairs.
 
 ---
 
@@ -262,7 +264,8 @@ cp runs/participants.example.json runs/participants.json
 | `PUBLIC_URL` | `https://mac-mini.tailf3fdae.ts.net` | Start of participants’ links when Funnel does not report it |
 | `SESSIONS_PER_BOT` | 4 | Sessions per bot per participant |
 | `SESSION_TARGET_MIN` | 10 | When the “you can end now” banner appears |
-| `STUDY_TZ` | Asia/Tokyo | Day boundary for “one session per bot per day” |
+| `MAX_PER_BOT_PER_DAY` | 0 | Sessions per bot per day; 0 = no limit |
+| `STUDY_TZ` | Asia/Tokyo | Day boundary, used only when `MAX_PER_BOT_PER_DAY` > 0 |
 | `TARGET_TURNS_PER_BOT`, `TARGET_PARTICIPANTS` | 80, 10 | Goal shown in the console (80 is an estimate: ~20 turns per 10-min session) |
 
 ## Tests

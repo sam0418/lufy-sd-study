@@ -129,18 +129,16 @@ def chat_once(c, bot_expected):
     assert c.post("/p/tok1/qa", data=form).status_code == 302
 
 
-def test_full_day_flow(tmp_path):
+def test_back_to_back_flow(tmp_path):
     c, services, now, tmp = setup(tmp_path)
     assert c.get("/p/wrong").status_code == 404
     chat_once(c, "B")            # first = B
-    chat_once(c, "A")            # same day, then A
-    assert "That's all for today" in c.get("/p/tok1").get_data(as_text=True)
+    chat_once(c, "A")            # then A
     rec = json.loads((tmp / "data" / "P01.json").read_text())
     assert [(s["bot"], s["turns"], s["end_reason"]) for s in rec["sessions"]] == [("B", 1, "user"), ("A", 1, "user")]
     assert len(rec["sessions"][0]["qa"]["pairs"]) == 3
-    now[0] += 86400
-    drain(services)
-    chat_once(c, "B")            # next day
+    drain(services)              # B's forgetting is done (it runs while the QA pairs are written)
+    chat_once(c, "B")            # same day, no waiting
 
 
 def test_idle_close_is_reconciled(tmp_path):

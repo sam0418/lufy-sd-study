@@ -15,14 +15,22 @@ def sess(bot, started, turns=5, ended=True, qa=True):
             "turns": turns, "qa": {"pairs": []} if qa else None}
 
 
-def test_alternates_first_bot_first_and_one_per_bot_per_day():
+def test_alternates_first_bot_first_with_no_daily_limit():
     rec = {"sessions": [], "questionnaire": None}
-    assert next_step(rec, "B", T0, TZ) == ("chat", "B")
-    rec["sessions"].append(sess("B", T0))
-    assert next_step(rec, "B", T0 + 3600, TZ) == ("chat", "A")      # same day, other bot
-    rec["sessions"].append(sess("A", T0 + 3600))
-    assert next_step(rec, "B", T0 + 7200, TZ) == ("wait", "B")      # B already done today
-    assert next_step(rec, "B", T0 + DAY, TZ) == ("chat", "B")       # next day
+    order = []
+    for k in range(8):
+        step, bot = next_step(rec, "B", T0 + k * 60, TZ)
+        assert step == "chat"
+        order.append(bot)
+        rec["sessions"].append(sess(bot, T0 + k * 60))
+    assert order == ["B", "A"] * 4                                   # all 8 in one sitting
+    assert next_step(rec, "B", T0 + 600, TZ) == ("done", None)
+
+
+def test_optional_daily_limit():
+    rec = {"sessions": [sess("B", T0), sess("A", T0 + 3600)], "questionnaire": None}
+    assert next_step(rec, "B", T0 + 7200, TZ, max_per_bot_per_day=1) == ("wait", "B")
+    assert next_step(rec, "B", T0 + DAY, TZ, max_per_bot_per_day=1) == ("chat", "B")
 
 
 def test_open_session_resumes_and_qa_comes_first():
