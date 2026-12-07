@@ -33,8 +33,9 @@ class Config:
             os.environ.get("PARTICIPANTS_FILE", "../participants.json"))
         self.log_dir = os.path.abspath(os.environ.get("LOG_DIR", "../logs"))
 
-        # Session hygiene. LUFY sessions were 30 minutes in the paper.
-        self.session_target_min = float(os.environ.get("SESSION_TARGET_MIN", "30"))
+        # Session hygiene. LUFY sessions were 30 minutes in the paper; this study uses 10
+        # (decided 2026-12-02 to limit participant fatigue).
+        self.session_target_min = float(os.environ.get("SESSION_TARGET_MIN", "10"))
         self.idle_close_min = float(os.environ.get("IDLE_CLOSE_MIN", "20"))
 
         # Tag SD in the control condition too (logged only, never used for

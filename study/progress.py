@@ -1,6 +1,6 @@
-"""Progress toward the target (default 10 participants x 300 turns per bot).
+"""Progress toward the target (default 10 participants x 80 turns per bot: 4 sessions x ~10 min).
 
-    python -m study.progress [--logs logs] [--target 300]
+    python -m study.progress [--logs logs] [--target 80]
 """
 import argparse
 import glob
@@ -34,7 +34,7 @@ def summarize(logs_dir):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--logs", default="logs")
-    ap.add_argument("--target", type=int, default=300)
+    ap.add_argument("--target", type=int, default=80)
     args = ap.parse_args()
 
     turns, sessions, errors, bots = summarize(args.logs)

@@ -37,13 +37,13 @@ class PortalConfig:
         self.tz = ZoneInfo(e("STUDY_TZ", "Asia/Tokyo"))
         self.sessions_per_bot = int(e("SESSIONS_PER_BOT", "4"))
         self.max_per_bot_per_day = int(e("MAX_PER_BOT_PER_DAY", "1"))
-        self.target_min = float(e("SESSION_TARGET_MIN", "30"))
+        self.target_min = float(e("SESSION_TARGET_MIN", "10"))  # 10 min since the 12/2 meeting (fatigue); LUFY used 30
         self.admin_token = e("ADMIN_TOKEN", "")  # empty = admin page off
         self.generator_file = os.path.abspath(e("GENERATOR_FILE", "../generator.json"))
         self.log_dir = os.path.abspath(e("LOG_DIR", "../logs"))
         # participants' links start with this (the Tailscale Funnel address of the Mac mini)
         self.public_url = e("PUBLIC_URL", "https://mac-mini.tailf3fdae.ts.net").rstrip("/")
-        self.target_turns = int(e("TARGET_TURNS_PER_BOT", "300"))
+        self.target_turns = int(e("TARGET_TURNS_PER_BOT", "80"))  # ~20 turns per 10-min session x 4 (estimate; adjust after the pilot)
         self.target_people = int(e("TARGET_PARTICIPANTS", "10"))
 
 

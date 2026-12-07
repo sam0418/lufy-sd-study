@@ -21,7 +21,8 @@ are kept first.
 | **Conditions** | LUFY A = original LUFY · LUFY B = LUFY + SD (participants only see “A” and “B”) |
 | **Manipulation** | Forgetting order only: same prompts, retrieval, retention budget and reply model |
 | **Participants** | 10, within-subjects, order of A/B balanced |
-| **Sessions** | 4 per bot × about 30 min, one per bot per day (about 300 turns per bot) |
+| **Sessions** | 4 per bot × about 10 min, one per bot per day (about 80 turns per bot, estimate). LUFY used 30 min; shortened on 2026-12-02 to limit fatigue |
+| **Not included** | A third condition with SD only (no LUFY scores) was discussed on 2026-12-02 and left out: B already combines LUFY’s ranking with SD. It may be run later offline on the collected data |
 | **Measures** | As in the LUFY paper (memory QA accuracy, ratings by 3 raters, retention), plus SD-memory retention |
 | **Interface** | A website used at home on a phone or computer |
 
@@ -107,9 +108,9 @@ measures.
 
 ```mermaid
 flowchart LR
-    H["Open personal link"] --> C1["Chat with first bot<br/>~30 min"]
+    H["Open personal link"] --> C1["Chat with first bot<br/>~10 min"]
     C1 --> Q1["3 QA pairs"]
-    Q1 --> C2["Chat with other bot<br/>~30 min"]
+    Q1 --> C2["Chat with other bot<br/>~10 min"]
     C2 --> Q2["3 QA pairs"]
     Q2 --> N{"4 sessions<br/>per bot done?"}
     N -- "no: come back tomorrow" --> H
@@ -139,7 +140,7 @@ whatever already runs — and opens the experimenter console.
 | 1. System status | See whether LUFY A, LUFY B, gemma, the website and the public address are up; start what is down; turn the public address on or off |
 | 2. Online now | Who is chatting, which bot, how many turns |
 | 3. Participants | Add a participant (code and balanced first bot filled in), copy each personal link, remove someone with no data |
-| 4. Numbers | Total turns against the goal (10 × 2 × 300 = 6,000) and errors |
+| 4. Numbers | Total turns against the goal (10 × 2 × 80 = 1,600) and errors |
 | 5. Reply model | gemma or gpt-4o for both bots; locks once any participant has data |
 | 6. Backup and pilot | Copy `runs/` to the Desktop; move pilot data aside (type `ARCHIVE`) |
 
@@ -166,15 +167,12 @@ gantt
     axisFormat %m/%d
     todayMarker off
     section Collection
-    Pilot (2 lab members)        :p, 2026-12-03, 3d
-    Group 1 (5 participants)     :g1, 2026-12-07, 4d
-    Group 2 (5 participants)     :g2, 2026-12-14, 4d
+    First participants (4 days each)   :g1, 2026-12-08, 4d
+    Remaining participants             :g2, 2026-12-14, 5d
+    section Meetings
+    First results to the professors    :milestone, 2026-12-14, 0d
     section Analysis
-    QA test · rating · analysis  :a, 2026-12-18, 14d
-    section Checks (Wednesdays)
-    Fixes done                   :milestone, 2026-12-09, 0d
-    About 3000 turns             :milestone, 2026-12-16, 0d
-    About 6000 turns             :milestone, 2026-12-23, 0d
+    QA test · rating · analysis        :a, 2026-12-19, 13d
 ```
 
 ---
@@ -263,9 +261,9 @@ cp runs/participants.example.json runs/participants.json
 | `ADMIN_TOKEN` | (empty = console off) | The console is `/admin/<ADMIN_TOKEN>` |
 | `PUBLIC_URL` | `https://mac-mini.tailf3fdae.ts.net` | Start of participants’ links when Funnel does not report it |
 | `SESSIONS_PER_BOT` | 4 | Sessions per bot per participant |
-| `SESSION_TARGET_MIN` | 30 | When the “you can end now” banner appears |
+| `SESSION_TARGET_MIN` | 10 | When the “you can end now” banner appears |
 | `STUDY_TZ` | Asia/Tokyo | Day boundary for “one session per bot per day” |
-| `TARGET_TURNS_PER_BOT`, `TARGET_PARTICIPANTS` | 300, 10 | Goal shown in the console |
+| `TARGET_TURNS_PER_BOT`, `TARGET_PARTICIPANTS` | 80, 10 | Goal shown in the console (80 is an estimate: ~20 turns per 10-min session) |
 
 ## Tests
 
