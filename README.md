@@ -18,7 +18,7 @@ are kept first.
 
 | | |
 |---|---|
-| **Conditions** | LUFY A = original LUFY · LUFY B = LUFY + SD (participants only see “A” and “B”) |
+| **Conditions** | A = original LUFY · B = LUFY + SD. Participants only see “A” and “B” (no system names, as agreed on 2026-12-02); both bots introduce themselves as LUFY, as in the LUFY protocol |
 | **Manipulation** | Forgetting order only: same prompts, retrieval, retention budget and reply model |
 | **Participants** | 10, within-subjects, order of A/B balanced |
 | **Sessions** | 4 per bot × about 10 min, one per bot per day (about 80 turns per bot, estimate). LUFY used 30 min; shortened on 2026-12-02 to limit fatigue |
@@ -37,8 +37,8 @@ flowchart LR
     P["Participant<br/>phone or PC at home"] -- HTTPS --> F["Tailscale Funnel<br/>mac-mini.*.ts.net"]
     F --> W["Study website (portal)<br/>:8000"]
     E["Experimenter console<br/>/admin/token"] --- W
-    W --> A["LUFY A engine<br/>:8001 · original forgetting"]
-    W --> B["LUFY B engine<br/>:8002 · SD-first forgetting"]
+    W --> A["Engine A (LUFY)<br/>:8001 · original forgetting"]
+    W --> B["Engine B (LUFY + SD)<br/>:8002 · SD-first forgetting"]
     A --> G["gemma-4-26B-A4B (4-bit)<br/>local reply model :8095"]
     B --> G
     A -. after each session .-> O["OpenAI gpt-4o<br/>scoring · summaries · SD detector"]
@@ -81,8 +81,8 @@ flowchart TD
     I --> Z["summarize_wisely<br/>session summary"]
     Z --> T["SD tagging, both conditions<br/>participant’s words only · 19 categories"]
     T --> D{"Condition"}
-    D -- "LUFY A" --> FA["forget_mechanism_wisely<br/>original order"]
-    D -- "LUFY B" --> FB["forget_mechanism_sd_first<br/>SD memories ranked first"]
+    D -- "A" --> FA["forget_mechanism_wisely<br/>original order"]
+    D -- "B" --> FB["forget_mechanism_sd_first<br/>SD memories ranked first"]
     FA --> K["Same number of memories kept"]
     FB --> K
     style FB fill:#111827,color:#ffffff,stroke:#111827
@@ -137,7 +137,7 @@ whatever already runs — and opens the experimenter console.
 
 | Area | What you do there |
 |---|---|
-| 1. System status | See whether LUFY A, LUFY B, gemma, the website and the public address are up; start what is down; turn the public address on or off |
+| 1. System status | See whether engines A and B, gemma, the website and the public address are up; start what is down; turn the public address on or off |
 | 2. Online now | Who is chatting, which bot, how many turns |
 | 3. Participants | Add a participant (code and balanced first bot filled in), copy each personal link, remove someone with no data |
 | 4. Numbers | Total turns against the goal (10 × 2 × 80 = 1,600) and errors |

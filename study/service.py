@@ -34,14 +34,16 @@ class ConditionService:
         self.locks = {}
         self.locks_guard = threading.Lock()
         self.post_q = queue.Queue()
+        self.log_lock = threading.Lock()  # request threads and the background worker share one log file
         os.makedirs(cfg.log_dir, exist_ok=True)
         self.log_path = os.path.join(cfg.log_dir, f"bot_{cfg.bot_key}.jsonl")
 
     # ---- plumbing ----------------------------------------------------
     def log(self, **kw):
         kw.update(ts=time.time(), bot=self.cfg.bot_key, condition=self.cfg.condition)
-        with open(self.log_path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(kw, ensure_ascii=False) + "\n")
+        line = json.dumps(kw, ensure_ascii=False) + "\n"
+        with self.log_lock, open(self.log_path, "a", encoding="utf-8") as f:
+            f.write(line)
 
     def participants(self):
         """code -> name, from participants.json (re-read so new codes need no restart)."""

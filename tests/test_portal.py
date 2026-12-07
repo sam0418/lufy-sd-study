@@ -115,7 +115,7 @@ def drain(services):
 
 def chat_once(c, bot_expected):
     r = c.get("/p/tok1")
-    assert f"Start chatting with LUFY {bot_expected}" in r.get_data(as_text=True)
+    assert f"Start chatting with {bot_expected}" in r.get_data(as_text=True)
     r = c.post("/p/tok1/begin")
     assert r.headers["Location"].endswith("/p/tok1/chat")
     d = c.get("/api/tok1/chat").get_json()

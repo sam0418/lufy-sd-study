@@ -22,6 +22,7 @@ import json
 import math
 import os
 import random
+import threading
 import time
 
 from . import lufy_path  # noqa: F401  (puts ../lufy on sys.path)
@@ -83,6 +84,13 @@ def _retrieve(index, query, session, cutoff):
     return [i for i, _ in scored[:2]]
 
 
+# LUFY's reply modules keep the reply model (`client`) and the per-session coin
+# (`random_number`) in module globals. The engine serves several participants from
+# threads, so setting them and generating must happen as one step, or one
+# participant's reply could use another's coin. Held only around the reply call.
+_REPLY_LOCK = threading.Lock()
+
+
 def _use_generator(name):
     """Point LUFY's reply modules at the chosen model (both read a module-level `client`)."""
     c = generator.client_for(name)
@@ -125,10 +133,7 @@ class LufySession:
     def start(self):
         """Begin a session; returns the text to send (LUFY's opening line)."""
         coin = random.random()  # redraw per session, as a fresh chat.py process would
-        generate_mod.random_number = coin
-        gfc_mod.random_number = coin
         gen = generator.current()
-        _use_generator(gen)
 
         if os.path.exists(self.conv_dir):
             session = len(os.listdir(self.conv_dir)) + 1
@@ -148,7 +153,10 @@ class LufySession:
                                else relevant_memory_current_context(self.name, ids, session, index))
             with open(self.summary_path, "r", encoding="utf-8") as f:
                 key_summary = f.read()
-            response = gfc_mod.generate_first_conversation(relevant_memory, key_summary, self.name, session)
+            with _REPLY_LOCK:
+                gfc_mod.random_number = coin
+                _use_generator(gen)
+                response = gfc_mod.generate_first_conversation(relevant_memory, key_summary, self.name, session)
             shown = response
 
         now = time.time()
@@ -161,8 +169,6 @@ class LufySession:
         """Handle one non-empty, non-'stop' user message; returns LUFY's reply."""
         st = self.state()
         session, response, n = st["session"], st["response"], st["n"]
-        generate_mod.random_number = st["coin"]
-        _use_generator(st.get("generator", generator.DEFAULT))
 
         # save (previous LUFY line, this user line) as one memory
         current_conversation = (f'utterance by LUFY: "{response}"' + "," + f' response by {self.name}: "{query}"')
@@ -190,7 +196,10 @@ class LufySession:
             with open(text_file_path, "r", encoding="utf-8") as f:
                 lines = f.read().split("\n")
             text = ",".join(lines[-3:])
-        response = generate_mod.generate(relevant_memory, text, key_summary, self.name)
+        with _REPLY_LOCK:
+            generate_mod.random_number = st["coin"]
+            _use_generator(st.get("generator", generator.DEFAULT))
+            response = generate_mod.generate(relevant_memory, text, key_summary, self.name)
         n = n + 1
 
         st.update(response=response, n=n, last_at=time.time(), turns=st.get("turns", 0) + 1)

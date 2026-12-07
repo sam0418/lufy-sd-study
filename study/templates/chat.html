@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}LUFY {{ bot }}{% endblock %}
+{% block title %}{{ bot }}{% endblock %}
 {% block head %}
 <style>
   body { overflow: hidden; }
@@ -22,7 +22,7 @@
 {% block body %}
 <div class="wrap">
   <header>
-    <span class="who">LUFY {{ bot }}</span>
+    <span class="who">{{ bot }}</span>
     <span class="timer" id="timer">0:00</span>
     <button class="btn secondary" id="end" type="button">End chat</button>
   </header>
@@ -83,7 +83,7 @@
     busy = true; send.disabled = true; showErr('');
     add('user', text); t.value = ''; t.style.height = '';
     const typing = document.createElement('div');
-    typing.className = 'typing'; typing.textContent = 'LUFY is typing…';
+    typing.className = 'typing'; typing.textContent = '{{ bot }} is typing…';
     log.appendChild(typing); log.scrollTop = log.scrollHeight;
     const [status, d] = await api('/turn', {text}).catch(() => [0, {}]);
     typing.remove();

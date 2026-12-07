@@ -35,8 +35,8 @@ def run_bot(base, token, n_turns):
     s = requests.Session()
     out = {"turns": []}
     home = s.get(f"{base}/p/{token}", allow_redirects=False)
-    assert home.status_code == 200 and "Start chatting with LUFY" in home.text, home.text[:300]
-    bot = home.text.split("Start chatting with LUFY ")[1][0]
+    assert home.status_code == 200 and "Start chatting with " in home.text, home.text[:300]
+    bot = home.text.split("Start chatting with ")[1][0]
     t0 = time.time()
     r = s.post(f"{base}/p/{token}/begin", allow_redirects=False)
     assert r.headers["Location"].endswith("/chat"), r.headers.get("Location")
@@ -125,7 +125,7 @@ def main():
     result["sessions"] = [run_bot(args.base, p["token"], args.turns) for _ in range(2)]
     for s in result["sessions"]:
         lat = [t["seconds"] for t in s["turns"]]
-        print(f"LUFY {s['bot']}: opener {s['start_seconds']}s, replies {min(lat)}-{max(lat)}s "
+        print(f"{s['bot']}: opener {s['start_seconds']}s, replies {min(lat)}-{max(lat)}s "
               f"(mean {sum(lat) / len(lat):.1f}s)")
     print("waiting for end-of-session processing ...")
     result["post"] = wait_post(args.code, [s["bot"] for s in result["sessions"]])

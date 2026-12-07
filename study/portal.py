@@ -3,7 +3,7 @@
 Each participant gets a personal link /p/<token>. The portal decides what
 comes next (study.schedule), talks to the two condition engines on
 localhost, and stores per-participant records (sessions, QA pairs,
-questionnaire) in PORTAL_DATA. Participants see "LUFY A" and "LUFY B" only;
+questionnaire) in PORTAL_DATA. Participants see "A" and "B" only;
 which is which lives in the engines' .env files.
 
     cd runs/portal && PYTHONPATH=../.. python -m study.portal
@@ -139,7 +139,7 @@ def create_app(cfg=None, engines=None, clock=time.time, run=console.default_run)
     # ---- pages -------------------------------------------------------
     @app.get("/")
     def index():
-        return render_template("message.html", title="LUFY study",
+        return render_template("message.html", title="Chat study",
                                text="Please open the personal link you received from the experimenter.")
 
     @app.get("/p/<token>")
@@ -299,10 +299,10 @@ def create_app(cfg=None, engines=None, clock=time.time, run=console.default_run)
             if open_sessions():
                 raise ValueError("現在有人在聊天，等沒人在線上再做。")
             if not console.stop_engines(cfg.engines, run):
-                raise ValueError("LUFY A/B 停不下來，什麼都沒有移動。")
+                raise ValueError("A／B 引擎停不下來，什麼都沒有移動。")
             dest, moved = smoke.archive(runs_dir, quiet=True, data_dir=cfg.data_dir, log_dir=cfg.log_dir)
             ok, out = console.start_missing(run)
-            note = "" if ok else " 但 LUFY A/B 沒有重新啟動：請按「啟動沒在跑的服務」。"
+            note = "" if ok else " 但 A／B 引擎沒有重新啟動：請按「啟動沒在跑的服務」。"
             return (f"已把 {len(moved)} 個資料夾／檔案移到 {dest}（沒有刪除）。"
                     f"接著在表格裡刪掉試跑的受試者。{note}")
         raise ValueError("不認得的動作。")

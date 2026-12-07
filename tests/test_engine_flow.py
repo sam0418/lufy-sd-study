@@ -23,7 +23,7 @@ def test_session1_flow(tmp_path, monkeypatch):
     s = engine.LufySession("Amos")
     shown, session = s.start()
     assert session == 1 and "self introduction" in shown and s.active
-    assert s.state()["generator"] == "gemma" and engine.generate_mod.client.name == "gemma"
+    assert s.state()["generator"] == "gemma"
     (tmp_path / "generator.json").write_text('{"backend": "gpt-4o"}')  # changed mid-session
 
     r1, _ = s.turn("I'm Amos from Malaysia")

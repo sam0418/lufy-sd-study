@@ -34,8 +34,8 @@
 <div class="card">
   <h2>1. 系統狀態 <a class="muted" href="">（重新整理）</a></h2>
   <div class="grid">
-    <div>LUFY A<br>{% if health.A %}<span class="ok">在跑</span>{% else %}<span class="bad">沒在跑</span>{% endif %}</div>
-    <div>LUFY B<br>{% if health.B %}<span class="ok">在跑</span>{% else %}<span class="bad">沒在跑</span>{% endif %}</div>
+    <div>A（原版 LUFY）<br>{% if health.A %}<span class="ok">在跑</span>{% else %}<span class="bad">沒在跑</span>{% endif %}</div>
+    <div>B（LUFY＋SD）<br>{% if health.B %}<span class="ok">在跑</span>{% else %}<span class="bad">沒在跑</span>{% endif %}</div>
     <div>gemma（回覆模型）<br>{% if health.gemma %}<span class="ok">在跑</span>{% else %}<span class="bad">沒在跑</span>{% endif %}</div>
     <div>網站<br><span class="ok">在跑</span></div>
     <div>對外網址<br>{% if health.funnel.on %}<span class="ok">開著</span>{% else %}<span class="bad">關著</span>{% endif %}</div>
@@ -66,7 +66,7 @@
   <table>
     <tr><th>編號</th><th>名字</th><th>Bot</th><th>已聊輪數</th><th>開始</th></tr>
     {% for o in online %}
-    <tr><td>{{ o.code }}</td><td>{{ o.name }}</td><td>LUFY {{ o.bot }}</td><td>{{ o.turns }}</td><td>{{ o.minutes }} 分鐘前</td></tr>
+    <tr><td>{{ o.code }}</td><td>{{ o.name }}</td><td>{{ o.bot }}</td><td>{{ o.turns }}</td><td>{{ o.minutes }} 分鐘前</td></tr>
     {% endfor %}
   </table>
   <p class="muted" style="margin-top:10px">有人在聊天時，不要關機、不要重開、不要移資料。閒置 20 分鐘會自動結束。</p>
@@ -84,8 +84,8 @@
     <input type="text" id="name" name="name" placeholder="例如 Amos" required pattern="[A-Za-z]{1,20}">
     <label for="first">先聊</label>
     <select id="first" name="first">
-      <option value="A" {% if suggest_first == 'A' %}selected{% endif %}>LUFY A</option>
-      <option value="B" {% if suggest_first == 'B' %}selected{% endif %}>LUFY B</option>
+      <option value="A" {% if suggest_first == 'A' %}selected{% endif %}>A</option>
+      <option value="B" {% if suggest_first == 'B' %}selected{% endif %}>B</option>
     </select>
     <button class="btn" type="submit">加入（編號 {{ suggest_code }}）</button>
   </form>
@@ -126,7 +126,7 @@
 
 {# ---- 5. generator ---- #}
 <div class="card">
-  <h2>5. 回覆模型（LUFY A 和 LUFY B 用同一個）</h2>
+  <h2>5. 回覆模型（A 和 B 用同一個）</h2>
   <form method="post">
     <input type="hidden" name="action" value="generator">
     {% for name, b in backends.items() %}
@@ -154,7 +154,7 @@
   </form>
   <form method="post" class="inline" onsubmit="return confirm('確定要把目前所有對話資料移開嗎？（不會刪除）')">
     <input type="hidden" name="action" value="archive">
-    <p><b>把試跑資料移開</b>：試跑結束、正式開始前做一次。會先停掉 LUFY A/B，把所有對話資料搬到 runs/_smoke_archive/（不刪除），再重新啟動。之後在受試者表格刪掉試跑的人。現在有人在聊天時不能做。</p>
+    <p><b>把試跑資料移開</b>：試跑結束、正式開始前做一次。會先停掉 A／B 兩個引擎，把所有對話資料搬到 runs/_smoke_archive/（不刪除），再重新啟動。之後在受試者表格刪掉試跑的人。現在有人在聊天時不能做。</p>
     <label for="confirm">輸入 ARCHIVE 確認</label>
     <input type="text" id="confirm" name="confirm" autocomplete="off">
     <button class="btn danger" type="submit">移開試跑資料</button>

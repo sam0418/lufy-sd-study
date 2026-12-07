@@ -16,7 +16,7 @@ LUFY 遺忘時，含有**自我揭露（self-disclosure, SD）**的記憶會先�
 
 | | |
 |---|---|
-| **條件** | LUFY A = 原版 LUFY · LUFY B = LUFY + SD（受試者只看得到「A」和「B」） |
+| **條件** | A = 原版 LUFY · B = LUFY + SD。受試者只看得到「A」和「B」，不出現系統名稱（2026-12-02 會議決定）；兩個 bot 自我介紹時都叫 LUFY，和 LUFY 的實驗流程一樣 |
 | **操弄** | 只有遺忘的順序不同；prompt、檢索、保留數量、回覆模型都一樣 |
 | **受試者** | 10 人，受試者內設計，A／B 先後順序平衡 |
 | **次數** | 每個 bot 4 次 × 約 10 分鐘，每個 bot 一天一次（每個 bot 約 80 輪，估計）。LUFY 原本是 30 分鐘，2026-12-02 會議為了減少受試者疲勞改短 |
@@ -35,8 +35,8 @@ flowchart LR
     P["受試者<br/>在家用手機或電腦"] -- HTTPS --> F["Tailscale Funnel<br/>mac-mini.*.ts.net"]
     F --> W["實驗網站（portal）<br/>:8000"]
     E["實驗者控制台<br/>/admin/token"] --- W
-    W --> A["LUFY A 引擎<br/>:8001 · 原版遺忘"]
-    W --> B["LUFY B 引擎<br/>:8002 · SD 優先遺忘"]
+    W --> A["引擎 A（LUFY）<br/>:8001 · 原版遺忘"]
+    W --> B["引擎 B（LUFY + SD）<br/>:8002 · SD 優先遺忘"]
     A --> G["gemma-4-26B-A4B（4-bit）<br/>本機回覆模型 :8095"]
     B --> G
     A -. 每次 session 結束後 .-> O["OpenAI gpt-4o<br/>評分 · 摘要 · SD 偵測"]
@@ -78,8 +78,8 @@ flowchart TD
     I --> Z["summarize_wisely<br/>產生 session 摘要"]
     Z --> T["SD 標記（兩個條件都做）<br/>只看受試者說的話 · 19 類"]
     T --> D{"條件"}
-    D -- "LUFY A" --> FA["forget_mechanism_wisely<br/>原本的順序"]
-    D -- "LUFY B" --> FB["forget_mechanism_sd_first<br/>SD 記憶排在前面"]
+    D -- "A" --> FA["forget_mechanism_wisely<br/>原本的順序"]
+    D -- "B" --> FB["forget_mechanism_sd_first<br/>SD 記憶排在前面"]
     FA --> K["保留的記憶數量相同"]
     FB --> K
     style FB fill:#111827,color:#ffffff,stroke:#111827
@@ -130,7 +130,7 @@ flowchart LR
 
 | 區塊 | 在這裡做什麼 |
 |---|---|
-| 1. 系統狀態 | 看 LUFY A、LUFY B、gemma、網站和對外網址有沒有在跑；啟動沒在跑的服務；開關對外網址 |
+| 1. 系統狀態 | 看 A、B 兩個引擎、gemma、網站和對外網址有沒有在跑；啟動沒在跑的服務；開關對外網址 |
 | 2. 現在誰在聊天 | 誰在聊、哪個 bot、聊了幾輪 |
 | 3. 受試者 | 加受試者（編號和平衡過的先聊 bot 自動填好）、複製每個人的專屬連結、刪除還沒有資料的人 |
 | 4. 數字 | 總輪數對比目標（10 × 2 × 80 = 1,600）和錯誤數 |

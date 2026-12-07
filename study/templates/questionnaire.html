@@ -6,7 +6,7 @@
 <form method="post">
   {% for b in bots %}
   <div class="card">
-    {% if b %}<p><b>About LUFY {{ b }}</b></p>{% endif %}
+    {% if b %}<p><b>About {{ b }}</b></p>{% endif %}
     {% for it in q["items"] %}{% set key = it.id ~ ('_' ~ b if b else '') %}
     <label>{{ it.text }}</label>
     <div style="display:flex; justify-content:space-between; gap:4px; flex-wrap:wrap">
