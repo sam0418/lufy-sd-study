@@ -1,8 +1,54 @@
 {
-  "intro": "Please answer for each chatbot. There are no right or wrong answers.",
+  "intro": "Please answer for each chatbot, A and B. There are no right or wrong answers.",
   "per_bot": true,
-  "items": [],
+  "items": [
+    {
+      "id": "remembered",
+      "text": "This chatbot remembered what I had told it in earlier chats.",
+      "scale": 7,
+      "low": "1 = strongly disagree",
+      "high": "7 = strongly agree"
+    },
+    {
+      "id": "comfort",
+      "text": "I felt comfortable telling this chatbot about personal things.",
+      "scale": 7,
+      "low": "1 = strongly disagree",
+      "high": "7 = strongly agree"
+    },
+    {
+      "id": "understood",
+      "text": "This chatbot seemed to understand me as a person.",
+      "scale": 7,
+      "low": "1 = strongly disagree",
+      "high": "7 = strongly agree"
+    },
+    {
+      "id": "natural",
+      "text": "Talking with this chatbot felt natural.",
+      "scale": 7,
+      "low": "1 = strongly disagree",
+      "high": "7 = strongly agree"
+    },
+    {
+      "id": "enjoy",
+      "text": "I enjoyed talking with this chatbot.",
+      "scale": 7,
+      "low": "1 = strongly disagree",
+      "high": "7 = strongly agree"
+    },
+    {
+      "id": "close",
+      "text": "How close do you feel to this chatbot?",
+      "scale": 7,
+      "low": "1 = not close at all",
+      "high": "7 = very close"
+    }
+  ],
   "open": [
-    {"id": "comments", "text": "Anything else you would like to tell us about LUFY A or LUFY B?"}
+    {
+      "id": "comments",
+      "text": "Anything else you would like to tell us about A or B?"
+    }
   ]
 }
